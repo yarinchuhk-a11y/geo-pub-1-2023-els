@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GEO Pub 1/2023 — HK Deep Excavation &amp; ELS Designer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">ELS</div>
+      <div class="brand-text">
+        <h1>GEO Pub 1/2023 <span class="code-pill">HK CEDD 2023</span></h1>
+        <p data-i18n="subtitle">Deep Excavation &amp; Lateral Support (ELS) Designer — Limit State PFM/GFM, Struts, Basal Heave, Piping &amp; 5A Control</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="ELS design modules">
+      <button class="nav-tab active" data-module="cantilever" data-i18n="tabCantilever">Cantilever Wall</button>
+      <button class="nav-tab" data-module="strutted" data-i18n="tabStrutted">Strutted ELS</button>
+      <button class="nav-tab" data-module="hydraulic" data-i18n="tabHydraulic">Heave &amp; Piping</button>
+      <button class="nav-tab" data-module="monitoring" data-i18n="tabMonitoring">SLS &amp; 5A Plan</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="btn-top" id="btnLang">繁體中文</button>
+      <button class="btn-top excel" id="btnExportExcel" data-i18n="btnExcel">Export Excel (.xlsx)</button>
+      <button class="btn-top primary" id="btnPrint" data-i18n="btnPrint">Print / PDF</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar" id="sidebarPanel"></aside>
+
+    <section class="content">
+      <div class="print-header">
+        <div class="ph-left">
+          <h1>HK GEO PUBLICATION NO. 1/2023 — ELS DESIGN CALCULATION SHEET</h1>
+          <p>Deep Excavation Design and Construction (CEDD HK, Dec 2023) — PFM/GFM Stability, HK CoP Steel 2011 / Concrete 2013 &amp; 5A Control</p>
+        </div>
+        <div class="ph-right" id="printMeta"></div>
+      </div>
+
+      <div id="statusBannerWrap"></div>
+      <div class="overview-grid" id="overviewGrid"></div>
+      <div class="checks-grid" id="checksGrid"></div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
