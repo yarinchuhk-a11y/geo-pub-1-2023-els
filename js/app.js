@@ -13,6 +13,7 @@ import {
   renderWallDeflectionSvg
 } from './elsSvg.js';
 import { exportElsToExcel } from './exportExcel.js';
+import { exportActiveCalcToPdf } from './exportPdf.js';
 import { I18N } from './i18n.js';
 
 // ==================== HONG KONG ENGINEERING PRESETS (3 PER MODULE) ====================
@@ -645,6 +646,8 @@ function updateResultsOnly() {
 
   const btnExcel = document.getElementById('btnExportExcel');
   if (btnExcel) btnExcel.disabled = !!res.invalid;
+  const btnPrint = document.getElementById('btnPrint');
+  if (btnPrint) btnPrint.disabled = !!res.invalid;
 
   const metaEl = document.getElementById('printMeta');
   if (metaEl) {
@@ -1112,7 +1115,23 @@ function initApp() {
     }
   });
 
-  document.getElementById('btnPrint')?.addEventListener('click', () => window.print());
+  document.getElementById('btnPrint')?.addEventListener('click', () => {
+    if (!state.lastResult || state.lastResult.invalid) return;
+    const mod = state.module;
+    const inp = state.inputs[mod];
+    const modNames = { cantilever: 'Cantilever Embedded Wall', strutted: 'Multi-Propped Strutted ELS', hydraulic: 'Basal Heave, Piping & Uplift', monitoring: 'SLS Deformation & 5A Plan' };
+    exportActiveCalcToPdf({
+      filePrefix: 'GEO_Pub_1_2023',
+      codeShort: 'HK GEO Pub 1/2023',
+      codeTitle: 'HK GEO PUBLICATION NO. 1/2023 - ELS DESIGN CALCULATION SHEET',
+      codeSubtitle: 'Deep Excavation Design and Construction (CEDD HK, Dec 2023) - PFM/GFM, Struts, Heave, Piping & 5A',
+      footerText: 'HK GEO Publication No. 1/2023 - Deep Excavation & ELS Calculation Sheet',
+      accentHex: '#0284C7',
+      moduleKey: mod,
+      moduleLabel: modNames[mod] || mod,
+      projectRef: inp?.projectRef || 'ELS-01'
+    });
+  });
 
   renderAll();
 }

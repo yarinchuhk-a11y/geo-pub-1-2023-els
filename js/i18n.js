@@ -8,7 +8,7 @@ export const I18N = {
     tabHydraulic: 'Heave & Piping',
     tabMonitoring: 'SLS & 5A Plan',
     btnExcel: 'Export Excel (.xlsx)',
-    btnPrint: 'Print / PDF',
+    btnPrint: 'Export PDF',
     btnLangToggle: '繁體中文',
 
     // Sidebar section titles
@@ -140,7 +140,7 @@ export const I18N = {
     tabHydraulic: '隆起與管湧',
     tabMonitoring: '變形與 5A 監測',
     btnExcel: '匯出 Excel (.xlsx)',
-    btnPrint: '列印 / PDF',
+    btnPrint: '匯出 PDF',
     btnLangToggle: 'English',
 
     secPresets: '香港工程預設工況',
