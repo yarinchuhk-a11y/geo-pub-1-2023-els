@@ -53,6 +53,7 @@ export function runHydraulicAndHeave(inp) {
   }
 
   const isPFM = inp.designApproach === 'PFM';
+  const gammaMhyd = 0.67; // GEO Pub 1/2023 Table 6.2 Note (1): γm = 0.67 applied to stabilising effective vertical stress / plug weight for hydraulic failure under PFM
   const checks = [];
 
   // ==================== 3A. PIPING / HYDRAULIC BOILING (GRANULAR SOIL, CH. 6 & 7) ====================
@@ -63,56 +64,71 @@ export function runHydraulicAndHeave(inp) {
   const iExit = (deltaH > 0 && Lflow > 0) ? (deltaH / Lflow) : 0;
   const gammaPrime = inp.gammaSat - GAMMA_W;
   const ic = gammaPrime / GAMMA_W;
+  const icDesign = gammaMhyd * ic; // PFM Table 6.2 Note (1): 0.67 * ic
   const fosPiping1D = iExit > 1e-6 ? (ic / iExit) : 99.9;
+  const urPiping1D_PFM = deltaH > 0 ? (iExit / Math.max(1e-6, icDesign)) : 0;
 
   // Terzaghi (1943) soil prism (D x D/2) on passive side
   const hToeExcess = (deltaH > 0 && Lflow > 0) ? (deltaH * dExc / Lflow) : 0;
   const Wprism = gammaPrime * inp.D * (inp.D / 2);
+  const WprismDesign = gammaMhyd * Wprism; // PFM Table 6.2 Note (1): 0.67 * W'
   const Uprism = GAMMA_W * hToeExcess * (inp.D / 2);
   const fosTerzaghiPrism = Uprism > 1e-6 ? (Wprism / Uprism) : 99.9;
+  const urTerzaghi_PFM = Uprism > 1e-6 ? (Uprism / Math.max(1e-6, WprismDesign)) : 0;
 
-  // Minimum embedment Dmin for unified FOS >= fosMin (1.50 per GEO Pub 1/2023)
-  const LflowReq = deltaH > 0 ? (inp.fosMin * deltaH / ic) : 0;
+  // Minimum embedment Dmin: PFM uses ic_d = 0.67 * ic; GFM uses FOSmin
+  const effReqFactorPip = isPFM ? (1 / gammaMhyd) : inp.fosMin;
+  const LflowReq = deltaH > 0 ? (effReqFactorPip * deltaH / ic) : 0;
   const DminPiping = deltaH > 0 ? Math.max(0, 0.5 * (LflowReq - (inp.He - inp.zwRet - inp.zwExc))) : 0;
   const fosPipingGov = Math.min(fosPiping1D, fosTerzaghiPrism);
-  const urPiping = deltaH > 0 ? (inp.fosMin / Math.max(0.001, fosPipingGov)) : 0;
+  const urPiping_GFM = deltaH > 0 ? (inp.fosMin / Math.max(0.001, fosPipingGov)) : 0;
+  const urPiping_PFM = deltaH > 0 ? Math.max(urPiping1D_PFM, urTerzaghi_PFM) : 0;
+  const urPiping = isPFM ? urPiping_PFM : urPiping_GFM;
 
   const piping = {
     enabled: !!inp.enablePiping,
-    dRet, dExc, deltaH, Lflow, iExit, gammaPrime, ic,
-    hToeExcess, Wprism, Uprism,
+    gammaMhyd,
+    dRet, dExc, deltaH, Lflow, iExit, gammaPrime, ic, icDesign,
+    hToeExcess, Wprism, WprismDesign, Uprism,
     fosPiping1D, fosTerzaghiPrism, fosPipingGov,
+    ur1D_PFM: urPiping1D_PFM, urTerz_PFM: urTerzaghi_PFM,
+    urGFM: urPiping_GFM, urPFM: urPiping_PFM,
     DminPiping,
     ur: urPiping,
     pass: !inp.enablePiping || urPiping <= 1.0
   };
   if (inp.enablePiping) {
-    checks.push({ name: 'Piping / Hydraulic Boiling (Ch. 7)', ur: urPiping });
+    checks.push({ name: isPFM ? 'Piping / Hydraulic Boiling (PFM Tbl 6.2 Note 1)' : 'Piping / Hydraulic Boiling (GFM Ch. 7)', ur: urPiping });
   }
 
   // ==================== 3B. HYDRAULIC UPLIFT OF IMPERMEABLE BASE PLUG (CH. 6 & 7) ====================
   const hPiezo = Math.max(0, inp.He + inp.tPlug - inp.zwArt);
   const uBase = GAMMA_W * hPiezo;
   const Wplug = inp.gammaPlug * inp.tPlug + inp.qBallast;
+  const WplugDesign = gammaMhyd * Wplug; // PFM Table 6.2 Note (1): 0.67 * W_plug
   const fosUplift = uBase > 1e-6 ? (Wplug / uBase) : 99.9;
-  const urUplift = uBase > 1e-6 ? (inp.fosMin / Math.max(0.001, fosUplift)) : 0;
+  const urUplift_GFM = uBase > 1e-6 ? (inp.fosMin / Math.max(0.001, fosUplift)) : 0;
+  const urUplift_PFM = uBase > 1e-6 ? (uBase / Math.max(1e-6, WplugDesign)) : 0;
+  const urUplift = isPFM ? urUplift_PFM : urUplift_GFM;
 
-  // Required plug thickness for FOS >= fosMin (if gammaPlug > fosMin * gammaW)
-  const denomT = inp.gammaPlug - inp.fosMin * GAMMA_W;
+  // Required plug thickness: PFM solves 0.67*(gammaPlug*t + qBallast) = gammaW*(He + t - zwArt); GFM solves Wplug = fosMin*uBase
+  const denomT = isPFM ? (gammaMhyd * inp.gammaPlug - GAMMA_W) : (inp.gammaPlug - inp.fosMin * GAMMA_W);
   const tPlugReq = (denomT > 0.1 && inp.He > inp.zwArt)
-    ? Math.max(0, (inp.fosMin * GAMMA_W * (inp.He - inp.zwArt) - inp.qBallast) / denomT)
+    ? Math.max(0, (isPFM ? (GAMMA_W * (inp.He - inp.zwArt) - gammaMhyd * inp.qBallast) : (inp.fosMin * GAMMA_W * (inp.He - inp.zwArt) - inp.qBallast)) / denomT)
     : null;
 
   const uplift = {
     enabled: !!inp.enableUplift,
-    hPiezo, uBase, Wplug,
+    gammaMhyd,
+    hPiezo, uBase, Wplug, WplugDesign,
     fosUplift,
+    urGFM: urUplift_GFM, urPFM: urUplift_PFM,
     tPlugReq,
     ur: urUplift,
     pass: !inp.enableUplift || urUplift <= 1.0
   };
   if (inp.enableUplift) {
-    checks.push({ name: 'Hydraulic Uplift of Base Plug (Ch. 7)', ur: urUplift });
+    checks.push({ name: isPFM ? 'Hydraulic Uplift of Base Plug (PFM Tbl 6.2 Note 1)' : 'Hydraulic Uplift of Base Plug (GFM Ch. 7)', ur: urUplift });
   }
 
   // ==================== 3C. BASAL HEAVE IN COHESIVE SOIL (CH. 6 & 7) ====================

@@ -378,9 +378,13 @@ export function runCantileverWall(inp) {
   const slsLimit_mm = 0.005 * inp.He * 1000; // 0.5% He upper empirical limit (Ch. 8/9)
   const urSlsRef = slsLimit_mm > 0 ? deltaH_mm / slsLimit_mm : 0;
 
-  // Hydraulic seepage check (governing if steady-state seepage & deltaH > 0)
+  // Hydraulic seepage check: PFM uses Table 6.2 Note (1) γm = 0.67 (ic_d = 0.67*ic); GFM uses FOSmin
+  const gammaMhyd = 0.67;
+  const icDesign = gammaMhyd * ic;
   const hasSeepageHead = seepage.waterMode === 'seepage' && seepage.deltaH > 0.01;
-  const urPiping = hasSeepageHead ? (1.5 / Math.max(0.01, fosPiping)) : 0;
+  const urPipingPFM = hasSeepageHead ? (seepage.iSeep / Math.max(1e-6, icDesign)) : 0;
+  const urPipingGFM = hasSeepageHead ? (inp.fosMin / Math.max(0.01, fosPiping)) : 0;
+  const urPiping = isPFM ? urPipingPFM : urPipingGFM;
 
   // Overall ULS Governing Utilization Ratio (GEO Pub 1/2023 Ch. 6 & 7)
   const checksList = [
@@ -389,7 +393,7 @@ export function runCantileverWall(inp) {
     { name: 'Wall Shear (ULS)', ur: structural.urV }
   ];
   if (hasSeepageHead) {
-    checksList.push({ name: 'Hydraulic Exit Gradient (Piping)', ur: urPiping });
+    checksList.push({ name: isPFM ? 'Hydraulic Piping (PFM γm=0.67)' : 'Hydraulic Exit Gradient (GFM Piping)', ur: urPiping });
   }
 
   let gov = checksList[0];
@@ -416,7 +420,7 @@ export function runCantileverWall(inp) {
     module: 'cantilever',
     inputs: inp,
     geometry: { He: inp.He, D: inp.D, overdig: inp.overdig, Heff, Deff, L, dProv, zPiv },
-    seepage: { ...seepage, gammaPrime, ic, fosPiping, urPiping, hasSeepageHead, pipingBoiling },
+    seepage: { ...seepage, gammaPrime, gammaMhyd, ic, icDesign, fosPiping, urPipingPFM, urPipingGFM, urPiping, hasSeepageHead, pipingBoiling },
     earth: { coeffChar, coeffPfm, phiD, cD, qD },
     pfm: { eq: eqPfm, req: reqPfm, urEmbed: urEmbedPfm, pass: urEmbedPfm <= 1.0 },
     gfm: { eq: eqChar, req: reqGfm, fosEmbed: fosEmbedGfm, urEmbed: urEmbedGfm, pass: fosEmbedGfm >= inp.fosMin },

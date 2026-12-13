@@ -135,6 +135,16 @@ assert(hyClay.heave.NcBE >= 5.14 && hyClay.heave.NcBE <= 9.0, `Bjerrum-Eide Nc i
 const hyWeak = runHydraulicAndHeave({ ...PRESETS.hydraulic[1].data, su: 15 });
 assert(!hyWeak.heave.pass && !hyWeak.summary.pass, 'Very soft clay su=15 kPa fails basal heave');
 
+// Audit Regression: GEO Pub 1/2023 Table 6.2 Note (1) PFM γm = 0.67 for Piping & Uplift vs GFM FOSmin
+const hyPipPfm = runHydraulicAndHeave({ ...PRESETS.hydraulic[0].data, designApproach: 'PFM', fosMin: 1.5 });
+const hyPipGfm = runHydraulicAndHeave({ ...PRESETS.hydraulic[0].data, designApproach: 'GFM', fosMin: 1.5 });
+assert(Math.abs(hyPipPfm.piping.icDesign - 0.67 * hyPipPfm.piping.ic) < 1e-6, 'PFM piping applies Table 6.2 Note (1) γm = 0.67 to ic');
+assert(Math.abs(hyPipPfm.piping.ur - hyPipPfm.piping.urPFM) < 1e-6 && Math.abs(hyPipPfm.piping.ur - hyPipGfm.piping.ur) > 1e-4, 'PFM piping UR uses γm = 0.67 (distinct from GFM FOSmin)');
+const hyUpPfm = runHydraulicAndHeave({ ...PRESETS.hydraulic[2].data, designApproach: 'PFM', fosMin: 1.5 });
+const hyUpGfm = runHydraulicAndHeave({ ...PRESETS.hydraulic[2].data, designApproach: 'GFM', fosMin: 1.5 });
+assert(Math.abs(hyUpPfm.uplift.WplugDesign - 0.67 * hyUpPfm.uplift.Wplug) < 1e-6, 'PFM uplift applies Table 6.2 Note (1) γm = 0.67 to W_plug');
+assert(Math.abs(hyUpPfm.uplift.ur - (hyUpPfm.uplift.uBase / hyUpPfm.uplift.WplugDesign)) < 1e-6 && Math.abs(hyUpPfm.uplift.ur - hyUpGfm.uplift.ur) > 1e-4, 'PFM uplift UR = ub / (0.67*W_plug) (distinct from GFM FOSmin)');
+
 const mon = runMonitoringPlan(PRESETS.monitoring[0].data);
 for (let i = 1; i < mon.fiveA.triggerMatrix.length; i++) {
   assert(mon.fiveA.triggerMatrix[i].settle_mm > mon.fiveA.triggerMatrix[i - 1].settle_mm, `5A tier ${i} strictly increasing`);

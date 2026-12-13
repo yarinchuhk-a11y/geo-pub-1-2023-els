@@ -753,7 +753,7 @@ function renderCantileverResults(res, bannerWrap, overviewEl, checksEl) {
           ${kpiBox(isPFM ? 'GFM Toe FOS (Reference Only)' : 'PFM Toe UR (Reference Only)', isPFM ? `FOS ${fmt(gfm.fosEmbed, 2)}` : `UR ${fmt(pfm.urEmbed, 3)}`, t('refOnly'), null, 'ref')}
           ${kpiBox('Wall Flexure (ULS)', `UR ${fmt(st.urM, 3)}`, `Md = ${fmt(a.Md_kNm_m, 1)} / Mc = ${fmt(st.Mc_kNm_m, 1)} kNm/m`, st.urM)}
           ${kpiBox('Wall Shear (ULS)', `UR ${fmt(st.urV, 3)}`, `Vd = ${fmt(a.Vd_kN_m, 1)} / Vc = ${fmt(st.Vc_kN_m, 1)} kN/m`, st.urV)}
-          ${kpiBox('Piping Exit Gradient', s.hasSeepageHead ? `FOS ${fmt(s.fosPiping, 2)}` : 'N/A', s.hasSeepageHead ? `i = ${fmt(s.iSeep, 3)} vs ic = ${fmt(s.ic, 3)} (Req ≥ 1.5)` : 'Hydrostatic / zero head diff', s.hasSeepageHead ? s.urPiping : null, 'ref')}
+          ${kpiBox('Piping Exit Gradient', s.hasSeepageHead ? (isPFM ? `UR ${fmt(s.urPiping, 3)}` : `FOS ${fmt(s.fosPiping, 2)}`) : 'N/A', s.hasSeepageHead ? (isPFM ? `i=${fmt(s.iSeep, 3)} vs 0.67·ic=${fmt(s.icDesign, 3)} (Tbl 6.2 Note 1)` : `i = ${fmt(s.iSeep, 3)} vs ic = ${fmt(s.ic, 3)} (Req ≥ ${fmt(inp.fosMin, 2)})`) : 'Hydrostatic / zero head diff', s.hasSeepageHead ? s.urPiping : null, 'ref')}
           ${kpiBox('SLS Elastic Deflection (Ref.)', `${fmt(sls.deltaH_mm, 1)} mm`, `${fmt(sls.deltaH_pctHe, 2)}% He | Est. δv ≈ ${fmt(sls.deltaV_est_mm, 1)} mm`, null, sls.deltaH_pctHe > 0.5 ? 'warn' : 'ref')}
         </div>
       </div>
@@ -851,7 +851,7 @@ function renderStruttedResults(res, bannerWrap, overviewEl, checksEl) {
           ${kpiBox(`Waler Beam (S${govWaler.level})`, `UR ${fmt(govWaler.walerCheck.urMax, 3)}`, `Mw = ${fmt(govWaler.walerCheck.Mw_kNm, 0)} / Mc = ${fmt(govWaler.walerCheck.Mc_kNm, 0)} kNm`, govWaler.walerCheck.urMax)}
           ${kpiBox('Wall Flexure (ULS)', `UR ${fmt(ws.urM, 3)}`, `Md = ${fmt(a.Md_kNm_m, 1)} / Mc = ${fmt(ws.Mc_kNm_m, 1)} kNm/m`, ws.urM)}
           ${kpiBox('Wall Shear (ULS)', `UR ${fmt(ws.urV, 3)}`, `Vd = ${fmt(a.Vd_kN_m, 1)} / Vc = ${fmt(ws.Vc_kN_m, 1)} kN/m`, ws.urV)}
-          ${kpiBox('Piping Exit Gradient', s.hasSeepageHead ? `FOS ${fmt(s.fosPiping, 2)}` : 'N/A', s.hasSeepageHead ? `i = ${fmt(s.iSeep, 3)} vs ic = ${fmt(s.ic, 3)}` : 'Hydrostatic', s.hasSeepageHead ? s.urPiping : null, 'ref')}
+          ${kpiBox('Piping Exit Gradient', s.hasSeepageHead ? (isPFM ? `UR ${fmt(s.urPiping, 3)}` : `FOS ${fmt(s.fosPiping, 2)}`) : 'N/A', s.hasSeepageHead ? (isPFM ? `i=${fmt(s.iSeep, 3)} vs 0.67·ic=${fmt(s.icDesign, 3)} (Tbl 6.2 Note 1)` : `i = ${fmt(s.iSeep, 3)} vs ic = ${fmt(s.ic, 3)}`) : 'Hydrostatic', s.hasSeepageHead ? s.urPiping : null, 'ref')}
         </div>
       </div>
     </article>`;
@@ -904,11 +904,13 @@ function renderHydraulicResults(res, bannerWrap, overviewEl, checksEl) {
   renderBanner(
     bannerWrap,
     res,
-    `GEO Pub 1/2023 Ch. 6 & 7: Unified Hydraulic FOS ≥ ${inp.fosMin.toFixed(2)} (Piping/Uplift) & ${isPFM ? `PFM Basal Heave (γm,su=${inp.gammaMsu})` : `GFM Basal Heave (FOS ≥ ${inp.fosMin.toFixed(2)})`}`,
+    isPFM
+      ? `GEO Pub 1/2023 Table 6.2 (PFM): Piping & Uplift γm = 0.67 (Table 6.2 Note 1) & Basal Heave (γm,su = ${inp.gammaMsu})`
+      : `GEO Pub 1/2023 Ch. 6 & 7 (GFM): Unified FOS ≥ ${inp.fosMin.toFixed(2)} for Piping, Hydraulic Uplift & Basal Heave`,
     [
       { l: t('governingUR'), v: fmt(res.summary.governingUR, 3) },
-      { l: 'Piping FOS', v: p.enabled ? fmt(p.fosPipingGov, 2) : 'Off' },
-      { l: 'Uplift FOS', v: u.enabled ? fmt(u.fosUplift, 2) : 'Off' },
+      { l: isPFM ? 'Piping UR (PFM)' : 'Piping FOS', v: p.enabled ? (isPFM ? fmt(p.ur, 3) : fmt(p.fosPipingGov, 2)) : 'Off' },
+      { l: isPFM ? 'Uplift UR (PFM)' : 'Uplift FOS', v: u.enabled ? (isPFM ? fmt(u.ur, 3) : fmt(u.fosUplift, 2)) : 'Off' },
       { l: 'Heave UR', v: h.enabled ? fmt(h.urGov, 3) : 'Off' }
     ]
   );
@@ -923,11 +925,11 @@ function renderHydraulicResults(res, bannerWrap, overviewEl, checksEl) {
       <div class="card-body"><div class="svg-wrap">${renderHydraulicSvg(res)}</div></div>
     </article>
     <article class="card">
-      <div class="card-header"><h3 class="card-title">Base Stability Summary</h3></div>
+      <div class="card-header"><h3 class="card-title">Base Stability Summary (${inp.designApproach})</h3></div>
       <div class="card-body">
         <div class="kpi-grid">
-          ${kpiBox('Piping / Hydraulic Boiling', p.enabled ? `FOS ${fmt(p.fosPipingGov, 2)}` : 'Disabled', p.enabled ? `i = ${fmt(p.iExit, 3)} vs ic = ${fmt(p.ic, 3)} | Dmin = ${fmt(p.DminPiping, 2)} m` : 'Enable in sidebar', p.enabled ? p.ur : null, 'ref')}
-          ${kpiBox('Impermeable Plug Uplift', u.enabled ? `FOS ${fmt(u.fosUplift, 2)}` : 'Disabled', u.enabled ? `W = ${fmt(u.Wplug, 1)} vs ub = ${fmt(u.uBase, 1)} kPa` : 'Enable in sidebar', u.enabled ? u.ur : null, 'ref')}
+          ${kpiBox('Piping / Hydraulic Boiling', p.enabled ? (isPFM ? `UR ${fmt(p.ur, 3)}` : `FOS ${fmt(p.fosPipingGov, 2)}`) : 'Disabled', p.enabled ? (isPFM ? `i=${fmt(p.iExit, 3)} vs 0.67·ic=${fmt(p.icDesign, 3)} (Tbl 6.2 Note 1) | Dmin=${fmt(p.DminPiping, 2)} m` : `i = ${fmt(p.iExit, 3)} vs ic = ${fmt(p.ic, 3)} | Dmin = ${fmt(p.DminPiping, 2)} m`) : 'Enable in sidebar', p.enabled ? p.ur : null, 'ref')}
+          ${kpiBox('Impermeable Plug Uplift', u.enabled ? (isPFM ? `UR ${fmt(u.ur, 3)}` : `FOS ${fmt(u.fosUplift, 2)}`) : 'Disabled', u.enabled ? (isPFM ? `ub=${fmt(u.uBase, 1)} vs 0.67·W=${fmt(u.WplugDesign, 1)} kPa (Tbl 6.2 Note 1)` : `W = ${fmt(u.Wplug, 1)} vs ub = ${fmt(u.uBase, 1)} kPa`) : 'Enable in sidebar', u.enabled ? u.ur : null, 'ref')}
           ${kpiBox(`Basal Heave (${h.methodLabel})`, h.enabled ? (isPFM ? `UR ${fmt(h.urGov, 3)}` : `FOS ${fmt(h.fosGov, 2)}`) : 'Disabled', h.enabled ? `su = ${fmt(inp.su, 1)} kPa | Nc = ${fmt(h.NcBE, 2)}` : 'Enable in sidebar', h.enabled ? h.urGov : null, 'ref')}
           ${kpiBox('JSA Slip-Circle (Embedment)', h.enabled ? `FOS ${fmt(h.slipCircle.fosGFM, 2)}` : 'Disabled', h.enabled ? `r = ${fmt(h.slipCircle.rSlip, 2)} m (hs=${inp.hsStrut}m, d=${fmt(h.slipCircle.dArc, 1)}m)` : 'Reference', null, 'ref')}
         </div>
@@ -936,24 +938,38 @@ function renderHydraulicResults(res, bannerWrap, overviewEl, checksEl) {
 
   const cards = [];
   if (p.enabled) {
-    cards.push(stepsCard('1. Piping / Hydraulic Boiling Check', 'GEO Pub 1/2023 Ch. 7', p.pass ? 'PASS' : 'FAIL', p.pass ? 'pass' : 'fail', [
-      { item: 'Net Hydraulic Head Difference Δh', formula: '(He + zw,exc) − zw,ret', val: `${fmt(p.deltaH, 2)} m` },
-      { item: 'Linear Seepage Flow Path Lflow', formula: `d_ret (${fmt(p.dRet, 2)}) + d_exc (${fmt(p.dExc, 2)})`, val: `${fmt(p.Lflow, 2)} m` },
-      { item: 'Exit Gradient i vs Critical Gradient ic', formula: `i = Δh / Lflow  |  ic = (γsat − γw) / γw`, val: `i = ${fmt(p.iExit, 3)}  |  ic = ${fmt(p.ic, 3)}` },
-      { item: '1D Exit Gradient FOS', formula: 'ic / i_exit ≥ ' + inp.fosMin.toFixed(2), val: `FOS = ${fmt(p.fosPiping1D, 2)}` },
-      { item: 'Terzaghi Soil Prism (D × D/2) FOS', formula: `W' = ${fmt(p.Wprism, 1)} kN/m vs U = ${fmt(p.Uprism, 1)} kN/m (htoe = ${fmt(p.hToeExcess, 2)} m)`, val: `FOS = ${fmt(p.fosTerzaghiPrism, 2)}` },
-      { item: 'Governing Piping UR & Min. Embedment', formula: `FOSmin / MIN(FOS_1D, FOS_Terz) ≤ 1.00`, val: `UR = ${fmt(p.ur, 3)} (Dmin = ${fmt(p.DminPiping, 2)} m)`, hl: true }
-    ]));
+    cards.push(stepsCard(
+      `1. Piping / Hydraulic Boiling Check (${inp.designApproach})`,
+      isPFM ? 'GEO Pub 1/2023 Table 6.2 Note (1) (γm = 0.67)' : 'GEO Pub 1/2023 Ch. 7 (GFM)',
+      p.pass ? 'PASS' : 'FAIL', p.pass ? 'pass' : 'fail', [
+        { item: 'Net Hydraulic Head Difference Δh', formula: '(He + zw,exc) − zw,ret', val: `${fmt(p.deltaH, 2)} m` },
+        { item: 'Linear Seepage Flow Path Lflow', formula: `d_ret (${fmt(p.dRet, 2)}) + d_exc (${fmt(p.dExc, 2)})`, val: `${fmt(p.Lflow, 2)} m` },
+        { item: 'Exit Gradient i vs Critical Gradient ic', formula: `i = Δh / Lflow  |  ic = (γsat − γw) / γw`, val: `i = ${fmt(p.iExit, 3)}  |  ic = ${fmt(p.ic, 3)}` },
+        isPFM
+          ? { item: 'PFM 1D Exit Gradient Check (Table 6.2 Note 1)', formula: `ic,d = 0.67 × ic = ${fmt(p.icDesign, 3)}  →  UR = i / ic,d`, val: `UR = ${fmt(p.ur1D_PFM, 3)} (Ref FOS = ${fmt(p.fosPiping1D, 2)})` }
+          : { item: '1D Exit Gradient FOS (GFM)', formula: 'ic / i_exit ≥ ' + inp.fosMin.toFixed(2), val: `FOS = ${fmt(p.fosPiping1D, 2)}` },
+        isPFM
+          ? { item: 'PFM Terzaghi Prism (D × D/2, γm = 0.67)', formula: `0.67·W' = ${fmt(p.WprismDesign, 1)} kN/m vs U = ${fmt(p.Uprism, 1)} kN/m`, val: `UR = ${fmt(p.urTerz_PFM, 3)} (Ref FOS = ${fmt(p.fosTerzaghiPrism, 2)})` }
+          : { item: 'Terzaghi Soil Prism (D × D/2) FOS', formula: `W' = ${fmt(p.Wprism, 1)} kN/m vs U = ${fmt(p.Uprism, 1)} kN/m (htoe = ${fmt(p.hToeExcess, 2)} m)`, val: `FOS = ${fmt(p.fosTerzaghiPrism, 2)}` },
+        { item: `Governing Piping UR (${inp.designApproach}) & Dmin`, formula: isPFM ? 'MAX(i / (0.67·ic), U / (0.67·W\')) ≤ 1.00' : 'FOSmin / MIN(FOS_1D, FOS_Terz) ≤ 1.00', val: `UR = ${fmt(p.ur, 3)} (Dmin = ${fmt(p.DminPiping, 2)} m)`, hl: true }
+      ]
+    ));
   }
   if (u.enabled) {
-    cards.push(stepsCard('2. Hydraulic Uplift of Impermeable Base Plug', 'GEO Pub 1/2023 Ch. 7', u.pass ? 'PASS' : 'FAIL', u.pass ? 'pass' : 'fail', [
-      { item: 'Piezometric Head at Plug Underside', formula: 'h_piezo = He + tplug − zw,art', val: `${fmt(u.hPiezo, 2)} m` },
-      { item: 'Upward Uplift Water Pressure ub', formula: 'γw × h_piezo', val: `${fmt(u.uBase, 1)} kPa` },
-      { item: 'Downward Overburden & Ballast Weight', formula: `γplug × tplug + q_bal (${inp.gammaPlug}×${inp.tPlug} + ${inp.qBallast})`, val: `${fmt(u.Wplug, 1)} kPa` },
-      { item: 'Uplift Factor of Safety', formula: `W_plug / u_b ≥ ${inp.fosMin.toFixed(2)}`, val: `FOS = ${fmt(u.fosUplift, 2)}`, hl: true },
-      { item: 'Required Plug Thickness t_req', formula: 'For FOS = FOSmin without dewatering', val: u.tPlugReq !== null ? `${fmt(u.tPlugReq, 2)} m` : 'Requires dewatering / tension piles' },
-      { item: 'Uplift Utilization Ratio', formula: 'FOSmin / FOS_uplift ≤ 1.00', val: `${fmt(u.ur, 3)}`, hl: true }
-    ]));
+    cards.push(stepsCard(
+      `2. Hydraulic Uplift of Impermeable Base Plug (${inp.designApproach})`,
+      isPFM ? 'GEO Pub 1/2023 Table 6.2 Note (1) (γm = 0.67)' : 'GEO Pub 1/2023 Ch. 7 (GFM)',
+      u.pass ? 'PASS' : 'FAIL', u.pass ? 'pass' : 'fail', [
+        { item: 'Piezometric Head at Plug Underside', formula: 'h_piezo = He + tplug − zw,art', val: `${fmt(u.hPiezo, 2)} m` },
+        { item: 'Upward Uplift Water Pressure ub', formula: 'γw × h_piezo', val: `${fmt(u.uBase, 1)} kPa` },
+        { item: 'Downward Overburden & Ballast Weight', formula: `γplug × tplug + q_bal (${inp.gammaPlug}×${inp.tPlug} + ${inp.qBallast})`, val: `${fmt(u.Wplug, 1)} kPa` },
+        isPFM
+          ? { item: 'PFM Factored Stabilising Weight (Table 6.2 Note 1)', formula: `W_plug,d = γm × W_plug = 0.67 × ${fmt(u.Wplug, 1)}`, val: `${fmt(u.WplugDesign, 1)} kPa (Ref FOS = ${fmt(u.fosUplift, 2)})`, hl: true }
+          : { item: 'Uplift Factor of Safety (GFM)', formula: `W_plug / u_b ≥ ${inp.fosMin.toFixed(2)}`, val: `FOS = ${fmt(u.fosUplift, 2)}`, hl: true },
+        { item: 'Required Plug Thickness t_req', formula: isPFM ? '0.67·(γplug·t + q_bal) ≥ γw·h_piezo' : 'For FOS = FOSmin without dewatering', val: u.tPlugReq !== null ? `${fmt(u.tPlugReq, 2)} m` : 'Requires dewatering / tension piles' },
+        { item: `Uplift Utilization Ratio (${inp.designApproach})`, formula: isPFM ? 'u_b / (0.67 × W_plug) ≤ 1.00' : 'FOSmin / FOS_uplift ≤ 1.00', val: `${fmt(u.ur, 3)}`, hl: true }
+      ]
+    ));
   }
   if (h.enabled) {
     cards.push(stepsCard(`3. Cohesive Soil Basal Heave (${h.methodLabel})`, `GEO Pub 1/2023 Ch. 6 & 7 (${inp.designApproach})`, h.pass ? 'PASS' : 'FAIL', h.pass ? 'pass' : 'fail', [
@@ -1119,13 +1135,17 @@ function initApp() {
     if (!state.lastResult || state.lastResult.invalid) return;
     const mod = state.module;
     const inp = state.inputs[mod];
-    const modNames = { cantilever: 'Cantilever Embedded Wall', strutted: 'Multi-Propped Strutted ELS', hydraulic: 'Basal Heave, Piping & Uplift', monitoring: 'SLS Deformation & 5A Plan' };
+    const isZh = state.lang === 'zh';
+    const modNames = isZh
+      ? { cantilever: '懸臂式圍護牆', strutted: '多道支撐深開挖 (ELS)', hydraulic: '隆起、管湧與抗上舉', monitoring: 'SLS 變形與 5A 監測計劃' }
+      : { cantilever: 'Cantilever Embedded Wall', strutted: 'Multi-Propped Strutted ELS', hydraulic: 'Basal Heave, Piping & Uplift', monitoring: 'SLS Deformation & 5A Plan' };
     exportActiveCalcToPdf({
+      lang: state.lang,
       filePrefix: 'GEO_Pub_1_2023',
       codeShort: 'HK GEO Pub 1/2023',
-      codeTitle: 'HK GEO PUBLICATION NO. 1/2023 - ELS DESIGN CALCULATION SHEET',
-      codeSubtitle: 'Deep Excavation Design and Construction (CEDD HK, Dec 2023) - PFM/GFM, Struts, Heave, Piping & 5A',
-      footerText: 'HK GEO Publication No. 1/2023 - Deep Excavation & ELS Calculation Sheet',
+      codeTitle: isZh ? '香港土力工程處出版物 1/2023 — 深開挖與側向支撐 (ELS) 設計計算書' : 'HK GEO PUBLICATION NO. 1/2023 - ELS DESIGN CALCULATION SHEET',
+      codeSubtitle: isZh ? '深開挖設計與施工指引 (土木工程拓展署 CEDD, 2023 年 12 月) — PFM/GFM、支撐、管湧上舉與 5A' : 'Deep Excavation Design and Construction (CEDD HK, Dec 2023) - PFM/GFM, Struts, Heave, Piping & 5A',
+      footerText: isZh ? '香港土力工程處出版物 1/2023 — 深開挖與 ELS 設計計算書' : 'HK GEO Publication No. 1/2023 - Deep Excavation & ELS Calculation Sheet',
       accentHex: '#0284C7',
       moduleKey: mod,
       moduleLabel: modNames[mod] || mod,

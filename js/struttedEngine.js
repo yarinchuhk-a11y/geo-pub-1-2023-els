@@ -481,9 +481,13 @@ export function runStruttedWall(inp) {
     Vd_kN_m
   });
 
-  // Hydraulic seepage check
+  // Hydraulic seepage check: PFM uses Table 6.2 Note (1) γm = 0.67 (ic_d = 0.67*ic); GFM uses FOSmin
+  const gammaMhyd = 0.67;
+  const icDesign = gammaMhyd * ic;
   const hasSeepageHead = seepage.waterMode === 'seepage' && seepage.deltaH > 0.01;
-  const urPiping = hasSeepageHead ? (1.5 / Math.max(0.01, fosPiping)) : 0;
+  const urPipingPFM = hasSeepageHead ? (seepage.iSeep / Math.max(1e-6, icDesign)) : 0;
+  const urPipingGFM = hasSeepageHead ? (inp.fosMin / Math.max(0.01, fosPiping)) : 0;
+  const urPiping = isPFM ? urPipingPFM : urPipingGFM;
 
   // Overall governing check
   const checks = [
@@ -493,7 +497,7 @@ export function runStruttedWall(inp) {
     { name: `Strut Buckling S${govStrut.level} (ULS)`, ur: govStrut.strutCheck.urCombined },
     { name: `Waler Beam S${govWaler.level} (ULS)`, ur: govWaler.walerCheck.urMax }
   ];
-  if (hasSeepageHead) checks.push({ name: 'Hydraulic Exit Gradient (Piping)', ur: urPiping });
+  if (hasSeepageHead) checks.push({ name: isPFM ? 'Hydraulic Piping (PFM γm=0.67)' : 'Hydraulic Exit Gradient (GFM Piping)', ur: urPiping });
 
   let gov = checks[0];
   for (const c of checks) if (c.ur > gov.ur) gov = c;
@@ -508,7 +512,7 @@ export function runStruttedWall(inp) {
     module: 'strutted',
     inputs: inp,
     geometry: { He: inp.He, D: inp.D, overdig: inp.overdig, Heff, Deff, L, Bexc: inp.Bexc, Sh: inp.Sh, struts, zBot },
-    seepage: { ...seepage, gammaPrime, ic, fosPiping, urPiping, hasSeepageHead, pipingBoiling },
+    seepage: { ...seepage, gammaPrime, gammaMhyd, ic, icDesign, fosPiping, urPipingPFM, urPipingGFM, urPiping, hasSeepageHead, pipingBoiling },
     earth: { coeffChar, coeffPfm, phiD, cD, qD, pAppSoil_char, pAppWater_avg, pAppTotal_char },
     pfm: { res: resPfm, Dreq: reqPfm.Dreq, urToe: urToePfm, pass: urToePfm <= 1.0 },
     gfm: { res: resChar, Dreq: reqGfm.Dreq, fosToe: fosToeGfm, urToe: urToeGfm, pass: fosToeGfm >= inp.fosMin },

@@ -696,8 +696,13 @@ function buildCantileverWorkbook(res) {
   sh1.addSection(`5. OVERALL DESIGN VERDICT (GOVERNING APPROACH: ${inp.designApproach})`, 6);
   const rUrEmbGov = isPFM ? rUrPfm : rUrGfm;
   const vUrEmbGov = isPFM ? vUrPfm : vUrGfm;
-  const vUrPip = s.hasSeepageHead ? (inp.fosMin / Math.max(0.001, s.fosPiping)) : 0;
-  const rUrPip = sh1.addCalc('Piping Utilization Ratio', 'UR_pip', `IF(AND(C${rSeepFlag}=1,C${rDh}>0.01),C${rFos}/MAX(0.001,C${rFosPip}),0)`, vUrPip, '-', 'Active when seepage Δh > 0', 7);
+  const vUrPip = s.hasSeepageHead ? (isPFM ? (s.iSeep / Math.max(1e-6, 0.67 * s.ic)) : (inp.fosMin / Math.max(0.001, s.fosPiping))) : 0;
+  const rUrPip = sh1.addCalc(
+    isPFM ? 'Piping Utilization Ratio (PFM Table 6.2 Note 1, γm=0.67)' : 'Piping Utilization Ratio (GFM)',
+    'UR_pip',
+    isPFM ? `IF(AND(C${rSeepFlag}=1,C${rDh}>0.01),C${rIseep}/MAX(0.000001,0.67*C${rIc}),0)` : `IF(AND(C${rSeepFlag}=1,C${rDh}>0.01),C${rFos}/MAX(0.001,C${rFosPip}),0)`,
+    vUrPip, '-', isPFM ? 'i / (0.67 × ic) ≤ 1.00 (Table 6.2 Note 1)' : 'FOSmin / FOS_pip ≤ 1.00 (GFM)', 7
+  );
   const vGov = Math.max(vUrEmbGov, vUrM, vUrV, vUrPip);
   const rGov = sh1.addCalc('Governing Overall Utilization Ratio', 'UR_max', `MAX(C${rUrEmbGov},C${rUrM},C${rUrV},C${rUrPip})`, vGov, '-', `MAX(UR_${inp.designApproach}, UR_M, UR_V, UR_pip) ≤ 1.00`, 7,
     { t: 'fstr', f: `IF(C${sh1.r + 1}<=1,"PASS","FAIL")`, v: vGov <= 1 ? 'PASS' : 'FAIL', s: vGov <= 1 ? 10 : 11 });
@@ -970,8 +975,13 @@ function buildStruttedWorkbook(res) {
   const isPFM = inp.designApproach === 'PFM';
   const rUrToeGov = isPFM ? rUrToeP : rUrToeG;
   const vUrToeGov = isPFM ? vUrToeP : vUrToeG;
-  const vUrPip = s.hasSeepageHead ? (inp.fosMin / Math.max(0.001, s.fosPiping)) : 0;
-  const rUrPip = sh1.addCalc('Piping Utilization Ratio', 'UR_pip', `IF(AND(C${rSeepFlag}=1,C${rDh}>0.01),C${rFos}/MAX(0.001,C${rFosPip}),0)`, vUrPip, '-', 'Active when seepage Δh > 0', 7);
+  const vUrPip = s.hasSeepageHead ? (isPFM ? (s.iSeep / Math.max(1e-6, 0.67 * s.ic)) : (inp.fosMin / Math.max(0.001, s.fosPiping))) : 0;
+  const rUrPip = sh1.addCalc(
+    isPFM ? 'Piping Utilization Ratio (PFM Table 6.2 Note 1, γm=0.67)' : 'Piping Utilization Ratio (GFM)',
+    'UR_pip',
+    isPFM ? `IF(AND(C${rSeepFlag}=1,C${rDh}>0.01),C${rIseep}/MAX(0.000001,0.67*C${rIc}),0)` : `IF(AND(C${rSeepFlag}=1,C${rDh}>0.01),C${rFos}/MAX(0.001,C${rFosPip}),0)`,
+    vUrPip, '-', isPFM ? 'i / (0.67 × ic) ≤ 1.00 (Table 6.2 Note 1)' : 'FOSmin / FOS_pip ≤ 1.00 (GFM)', 7
+  );
 
   const vGov = Math.max(vUrToeGov, vUrStrut, vUrWal, vUrWall, vUrPip);
   const rGov = sh1.addCalc(`Overall Governing UR (${inp.designApproach})`, 'UR_max', `MAX(C${rUrToeGov},C${rUrStrut},C${rUrWal},C${rUrWall},C${rUrPip})`, vGov, '-', 'All ULS checks ≤ 1.00', 7,
@@ -1010,32 +1020,38 @@ function buildHydraulicWorkbook(res) {
   const rHs   = sh.addInput('Lowest Strut Height above FL', 'hs', inp.hsStrut, 'm', 'JSA slip-circle pivot height');
   const rGmsu = sh.addInput('PFM Undrained Strength Factor', 'γm,su', inp.gammaMsu, '-', 'GEO Pub 1/2023 Ch. 6 (2.0 or 1.5 w/ CPT)');
   const rGfq  = sh.addInput('PFM Surcharge Factor', 'γf,q', inp.gammaFq, '-', 'Ch. 6 (1.3–1.5)');
+  const rGmHyd = sh.addInput('PFM Hydraulic Stabilising Factor', 'γm,hyd', 0.67, '-', 'GEO Pub 1/2023 Table 6.2 Note (1)');
+  const isPFM = inp.designApproach === 'PFM';
 
   const activeUrCells = [];
   const activeUrVals = [];
 
-  sh.addSection('2. PIPING / HYDRAULIC BOILING CHECK (CH. 7)', 6);
+  sh.addSection(`2. PIPING / HYDRAULIC BOILING CHECK (${inp.designApproach})`, 6);
   const rDret = sh.addCalc('Submerged Depth (Retained)', 'd_ret', `MAX(0,C${rHe}+C${rD}-C${rZwr})`, p.dRet, 'm', 'MAX(0, He + D − zw,ret)');
   const rDexc = sh.addCalc('Submerged Depth (Excavated)', 'd_exc', `MAX(0,C${rD}-C${rZwe})`, p.dExc, 'm', 'MAX(0, D − zw,exc)');
   const rDh   = sh.addCalc('Net Hydraulic Head Difference', 'Δh', `MAX(0,(C${rHe}+C${rZwe})-C${rZwr})`, p.deltaH, 'm', 'MAX(0, He + zw,exc − zw,ret)');
   const rLfl  = sh.addCalc('Linear Seepage Flow Path', 'Lflow', `C${rDret}+C${rDexc}`, p.Lflow, 'm', 'd_ret + d_exc');
   const rIex  = sh.addCalc('Exit Hydraulic Gradient', 'i_exit', `IF(AND(C${rDh}>0,C${rLfl}>0),C${rDh}/C${rLfl},0)`, p.iExit, '-', 'Δh / Lflow', 7);
   const rIc   = sh.addCalc('Critical Hydraulic Gradient', 'ic', `(C${rGsat}-C${rGw})/C${rGw}`, p.ic, '-', '(γsat − γw) / γw', 7);
-  const rFp1  = sh.addCalc('1D Exit Gradient FOS', 'FOS_1D', `IF(C${rIex}>0.000001,C${rIc}/C${rIex},99.9)`, p.fosPiping1D, '-', 'ic / i_exit ≥ 1.50');
+  const rIcd  = sh.addCalc('PFM Factored Critical Gradient (Table 6.2 Note 1)', 'ic,d', `C${rGmHyd}*C${rIc}`, p.icDesign, '-', '0.67 × ic (PFM stabilising σ\'v)', 7);
+  const rFp1  = sh.addCalc('1D Exit Gradient FOS (Reference / GFM)', 'FOS_1D', `IF(C${rIex}>0.000001,C${rIc}/C${rIex},99.9)`, p.fosPiping1D, '-', 'ic / i_exit');
   const rHtoe = sh.addCalc('Excess Hydraulic Head at Wall Toe', 'h_toe', `IF(AND(C${rDh}>0,C${rLfl}>0),C${rDh}*C${rDexc}/C${rLfl},0)`, p.hToeExcess, 'm', 'Δh × d_exc / Lflow');
-  const rFpT  = sh.addCalc('Terzaghi Soil Prism (D × D/2) FOS', 'FOS_Terz', `IF(C${rHtoe}>0.000001,((C${rGsat}-C${rGw})*C${rD})/(C${rGw}*C${rHtoe}),99.9)`, p.fosTerzaghiPrism, '-', 'W\'_prism / U_prism ≥ 1.50');
-  const rDmin = sh.addCalc('Minimum Required Embedment (Piping)', 'Dmin', `IF(C${rDh}>0,MAX(0,0.5*((C${rFos}*C${rDh}/C${rIc})-(C${rHe}-C${rZwr}-C${rZwe}))),0)`, p.DminPiping, 'm', 'Closed-form D for FOS = FOSmin');
-  const rUrP  = sh.addCalc('Piping Governing Utilization Ratio', 'UR_pip', `IF(C${rDh}>0,C${rFos}/MAX(0.001,MIN(C${rFp1},C${rFpT})),0)`, p.ur, '-', p.enabled ? 'ACTIVE CHECK: FOSmin / MIN(FOS_1D, FOS_Terz) ≤ 1.0' : 'Disabled in UI', 7,
+  const rFpT  = sh.addCalc('Terzaghi Soil Prism (D × D/2) FOS', 'FOS_Terz', `IF(C${rHtoe}>0.000001,((C${rGsat}-C${rGw})*C${rD})/(C${rGw}*C${rHtoe}),99.9)`, p.fosTerzaghiPrism, '-', 'W\'_prism / U_prism');
+  const rUrPp = sh.addCalc('PFM Piping UR (Table 6.2 Note 1, γm = 0.67)', 'UR_pip,PFM', `IF(C${rDh}>0,MAX(C${rIex}/MAX(0.000001,C${rIcd}),IF(C${rHtoe}>0.000001,(C${rGw}*C${rHtoe})/MAX(0.000001,C${rGmHyd}*(C${rGsat}-C${rGw})*C${rD}),0)),0)`, p.urPFM, '-', 'MAX(i / (0.67·ic), U / (0.67·W\')) ≤ 1.0', 7);
+  const rDmin = sh.addCalc('Minimum Required Embedment (Piping)', 'Dmin', isPFM ? `IF(C${rDh}>0,MAX(0,0.5*((C${rDh}/C${rIcd})-(C${rHe}-C${rZwr}-C${rZwe}))),0)` : `IF(C${rDh}>0,MAX(0,0.5*((C${rFos}*C${rDh}/C${rIc})-(C${rHe}-C${rZwr}-C${rZwe}))),0)`, p.DminPiping, 'm', isPFM ? 'Closed-form D for i = 0.67·ic (PFM)' : 'Closed-form D for FOS = FOSmin (GFM)');
+  const rUrP  = sh.addCalc(`Piping Governing Utilization Ratio (${inp.designApproach})`, 'UR_pip', isPFM ? `C${rUrPp}` : `IF(C${rDh}>0,C${rFos}/MAX(0.001,MIN(C${rFp1},C${rFpT})),0)`, p.ur, '-', p.enabled ? (isPFM ? 'ACTIVE PFM (Table 6.2 Note 1, γm=0.67)' : 'ACTIVE GFM: FOSmin / MIN(FOS_1D, FOS_Terz)') : 'Disabled in UI', 7,
     { t: 'fstr', f: `IF(C${sh.r + 1}<=1,"PASS","FAIL")`, v: p.ur <= 1 ? 'PASS' : 'FAIL', s: p.ur <= 1 ? 10 : 11 });
   sh.rows[sh.rows.length - 1].cells[5].f = `IF(C${rUrP}<=1,"PASS","FAIL")`;
   if (p.enabled) { activeUrCells.push(`C${rUrP}`); activeUrVals.push(p.ur); }
 
-  sh.addSection('3. HYDRAULIC UPLIFT OF IMPERMEABLE BASE PLUG (CH. 7)', 6);
+  sh.addSection(`3. HYDRAULIC UPLIFT OF IMPERMEABLE BASE PLUG (${inp.designApproach})`, 6);
   const rHpi  = sh.addCalc('Piezometric Head at Plug Base', 'h_piezo', `MAX(0,C${rHe}+C${rTpg}-C${rZwa})`, u.hPiezo, 'm', 'MAX(0, He + tplug − zw,art)');
   const rUb   = sh.addCalc('Upward Uplift Water Pressure', 'u_b', `C${rGw}*C${rHpi}`, u.uBase, 'kPa', 'γw × h_piezo');
   const rWp   = sh.addCalc('Downward Total Plug Weight', 'W_plug', `C${rGpg}*C${rTpg}+C${rQbal}`, u.Wplug, 'kPa', 'γplug × tplug + q_bal');
-  const rFu   = sh.addCalc('Hydraulic Uplift Factor of Safety', 'FOS_up', `IF(C${rUb}>0.000001,C${rWp}/C${rUb},99.9)`, u.fosUplift, '-', 'W_plug / u_b ≥ 1.50 (Ch. 6/7)');
-  const rUrU  = sh.addCalc('Hydraulic Uplift Utilization Ratio', 'UR_up', `IF(C${rUb}>0.000001,C${rFos}/MAX(0.001,C${rFu}),0)`, u.ur, '-', u.enabled ? 'ACTIVE CHECK: FOSmin / FOS_up ≤ 1.0' : 'Disabled in UI', 7,
+  const rWpd  = sh.addCalc('PFM Factored Stabilising Weight (Table 6.2 Note 1)', 'W_plug,d', `C${rGmHyd}*C${rWp}`, u.WplugDesign, 'kPa', '0.67 × W_plug (PFM)');
+  const rFu   = sh.addCalc('Hydraulic Uplift Factor of Safety (Ref / GFM)', 'FOS_up', `IF(C${rUb}>0.000001,C${rWp}/C${rUb},99.9)`, u.fosUplift, '-', 'W_plug / u_b');
+  const rUrUp = sh.addCalc('PFM Hydraulic Uplift UR (Table 6.2 Note 1, γm = 0.67)', 'UR_up,PFM', `IF(C${rUb}>0.000001,C${rUb}/MAX(0.000001,C${rWpd}),0)`, u.urPFM, '-', 'u_b / (0.67 × W_plug) ≤ 1.00', 7);
+  const rUrU  = sh.addCalc(`Hydraulic Uplift Utilization Ratio (${inp.designApproach})`, 'UR_up', isPFM ? `C${rUrUp}` : `IF(C${rUb}>0.000001,C${rFos}/MAX(0.001,C${rFu}),0)`, u.ur, '-', u.enabled ? (isPFM ? 'ACTIVE PFM (Table 6.2 Note 1, γm=0.67)' : 'ACTIVE GFM: FOSmin / FOS_up ≤ 1.0') : 'Disabled in UI', 7,
     { t: 'fstr', f: `IF(C${sh.r + 1}<=1,"PASS","FAIL")`, v: u.ur <= 1 ? 'PASS' : 'FAIL', s: u.ur <= 1 ? 10 : 11 });
   sh.rows[sh.rows.length - 1].cells[5].f = `IF(C${rUrU}<=1,"PASS","FAIL")`;
   if (u.enabled) { activeUrCells.push(`C${rUrU}`); activeUrVals.push(u.ur); }
@@ -1063,7 +1079,6 @@ function buildHydraulicWorkbook(res) {
   const rUslG = sh.addCalc('JSA Slip-Circle UR (GFM)', 'UR_JSA,GFM', `C${rFos}/MAX(0.001,C${rFsl})`, h.slipCircle.urGFM, '-', 'FOSmin / FOS_JSA', 7);
   const rUslP = sh.addCalc('JSA Slip-Circle UR (PFM)', 'UR_JSA,PFM', `(C${rQdp}*C${rRh}^2/2)/MAX(0.001,C${rSud}*C${rRsl}^2*(PI()/2+ACOS(MIN(1,MAX(0,C${rHs}/C${rRsl})))))`, h.slipCircle.urPFM, '-', 'PFM Slip-Circle UR', 7);
 
-  const isPFM = inp.designApproach === 'PFM';
   let rHeaveGovCell;
   if (h.method === 'terzaghi') rHeaveGovCell = isPFM ? rUtzP : rUtzG;
   else if (h.method === 'slipcircle') rHeaveGovCell = isPFM ? rUslP : rUslG;
